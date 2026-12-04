@@ -5,6 +5,11 @@ export const main = { site: 'town-east', segment: 'counter' };
 export const annex = { site: 'town-west', segment: 'counter' };
 export const primary = '2001:db8:10::/64';
 export const secondary = '2001:db8:20::/64';
+export const backend = '2001:db8:be::/64';
+export const adjacent = '2001:db8:bf::/64';
+export const broadAggregate = '2001:db8::/32';
+export const rogueLink = 'fe80::9';
+export const rogueMAC = '02:00:00:00:00:99';
 export const terminal = '2001:db8:10::20';
 export const gatewayMAC = '02:00:00:00:00:01';
 export const terminalMAC = '02:00:00:00:00:20';
@@ -70,3 +75,30 @@ export function ready(id, timestamp) {
   return packet(id, [router(id+'-router', timestamp), neighbor(id+'-neighbor', timestamp),
     heartbeat(id+'-heartbeat', timestamp)]);
 }
+
+// 合成的 IPv6 路由信息选项（RIO）摘要：本机示例不发送任何报文，
+// 只构造采集端整理后的摘要 JSON。
+export function rioRoute(prefix = backend, routeSeconds = 300, preference = 'medium') {
+  return { prefix, routeSeconds, preference };
+}
+
+export function rio(id, second, routes = [rioRoute()], body = {}, meta = {}) {
+  return assembly(id, second, 'uplink', 'route-summary', {
+    source: 'fe80::1', mac: gatewayMAC, routes, ...body,
+  }, meta);
+}
+
+export function routePolicy({ revision = 'route-base', from = 0, purposes } = {}) {
+  const next = policy(revision, from);
+  const east = next.sites[0].segments[0];
+  for (const collector of east.collectors) collector.kinds.push('route-summary');
+  east.purposes = purposes ?? [
+    { id: 'counter-backend', label: '柜面后台专用路径', destinations: [backend], publishers: ['gateway'] },
+  ];
+  return next;
+}
+
+export const overlapPurposes = [
+  { id: 'counter-backend', label: '柜面后台专用路径', destinations: [backend], publishers: ['gateway'] },
+  { id: 'counter-adjacent', label: '相邻后台业务专用路径', destinations: [adjacent], publishers: ['gateway'] },
+];
